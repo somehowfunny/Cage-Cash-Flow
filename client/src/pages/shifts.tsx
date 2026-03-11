@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
 import { useAuth } from "@/lib/auth-context";
@@ -35,6 +36,8 @@ export default function ShiftsPage() {
   const { t } = useI18n();
   const { user } = useAuth();
   const { toast } = useToast();
+  const params = useParams<{ cageId: string }>();
+  const cageId = params.cageId || "main";
   const [openDialogOpen, setOpenDialogOpen] = useState(false);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [countDialogOpen, setCountDialogOpen] = useState(false);
@@ -44,10 +47,10 @@ export default function ShiftsPage() {
   const [handoverNotes, setHandoverNotes] = useState("");
 
   const { data: activeShift } = useQuery<Shift | null>({
-    queryKey: ["/api/shifts/active"],
+    queryKey: ["/api/shifts/active", cageId],
     queryFn: async () => {
       try {
-        const res = await fetch("/api/shifts/active", { credentials: "include" });
+        const res = await fetch(`/api/shifts/active?cageId=${cageId}`, { credentials: "include" });
         if (res.status === 404) return null;
         if (!res.ok) throw new Error("Failed");
         return res.json();
@@ -58,7 +61,12 @@ export default function ShiftsPage() {
   });
 
   const { data: shiftHistory = [] } = useQuery<Shift[]>({
-    queryKey: ["/api/shifts"],
+    queryKey: ["/api/shifts", cageId],
+    queryFn: async () => {
+      const res = await fetch(`/api/shifts?cageId=${cageId}`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
   });
 
   const openShiftMutation = useMutation({
@@ -69,12 +77,12 @@ export default function ShiftsPage() {
         inventoryType,
         openingInventory,
         status: "open",
-        cageId: "main",
+        cageId,
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts", cageId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active", cageId] });
       toast({ title: t("shiftOpened") });
       setOpenDialogOpen(false);
     },
@@ -88,8 +96,8 @@ export default function ShiftsPage() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts", cageId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active", cageId] });
     },
   });
 
@@ -102,8 +110,8 @@ export default function ShiftsPage() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts", cageId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active", cageId] });
       setCountDialogOpen(false);
     },
   });
@@ -118,8 +126,8 @@ export default function ShiftsPage() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts", cageId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active", cageId] });
       toast({ title: t("shiftClosed") });
       setCloseDialogOpen(false);
       setHandoverNotes("");

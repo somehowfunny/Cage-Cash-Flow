@@ -72,6 +72,20 @@ export const insertTransactionSchema = createInsertSchema(transactions).omit({ i
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type Transaction = typeof transactions.$inferSelect;
 
+export const workstations = pgTable("workstations", {
+  id: serial("id").primaryKey(),
+  type: text("type").notNull(), // 'cage', 'table', 'slot'
+  code: text("code").notNull().unique(),
+  nameEn: text("name_en").notNull(),
+  nameDe: text("name_de").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const insertWorkstationSchema = createInsertSchema(workstations).omit({ id: true });
+export type InsertWorkstation = z.infer<typeof insertWorkstationSchema>;
+export type Workstation = typeof workstations.$inferSelect;
+
 export const loginSchema = z.object({
   username: z.string().min(1),
   password: z.string().min(1),

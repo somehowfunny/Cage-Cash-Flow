@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
 import { useAuth } from "@/lib/auth-context";
@@ -54,6 +55,8 @@ export default function CagePage() {
   const { t, lang } = useI18n();
   const { user } = useAuth();
   const { toast } = useToast();
+  const params = useParams<{ cageId: string }>();
+  const cageId = params.cageId || "main";
   const [selectedType, setSelectedType] = useState<TransactionType | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -62,10 +65,10 @@ export default function CagePage() {
   });
 
   const { data: activeShift } = useQuery<Shift | null>({
-    queryKey: ["/api/shifts/active"],
+    queryKey: ["/api/shifts/active", cageId],
     queryFn: async () => {
       try {
-        const res = await fetch("/api/shifts/active", { credentials: "include" });
+        const res = await fetch(`/api/shifts/active?cageId=${cageId}`, { credentials: "include" });
         if (res.status === 404) return null;
         if (!res.ok) throw new Error("Failed to fetch");
         return res.json();
@@ -101,6 +104,7 @@ export default function CagePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/active", cageId] });
       toast({ title: t("transactionAdded") });
       setDialogOpen(false);
     },

@@ -16,6 +16,22 @@ async function seedData() {
     await storage.createUser({ username: "admin", password: "admin", role: "admin" });
   }
 
+  const existingWorkstations = await storage.getWorkstations();
+  if (existingWorkstations.length === 0) {
+    const seedWorkstations = [
+      { type: "cage", code: "cage-01", nameEn: "Cage 01", nameDe: "Kasse 01", isActive: true, sortOrder: 1 },
+      { type: "cage", code: "cage-02", nameEn: "Cage 02", nameDe: "Kasse 02", isActive: true, sortOrder: 2 },
+      { type: "cage", code: "main-cage", nameEn: "Main Cage", nameDe: "Hauptkasse", isActive: true, sortOrder: 3 },
+      { type: "cage", code: "petty-cash", nameEn: "Petty Cash", nameDe: "Portokasse", isActive: true, sortOrder: 4 },
+      { type: "table", code: "table-01", nameEn: "Table 01", nameDe: "Tisch 01", isActive: true, sortOrder: 1 },
+      { type: "table", code: "table-02", nameEn: "Table 02", nameDe: "Tisch 02", isActive: true, sortOrder: 2 },
+      { type: "table", code: "table-03", nameEn: "Table 03", nameDe: "Tisch 03", isActive: true, sortOrder: 3 },
+    ];
+    for (const ws of seedWorkstations) {
+      await storage.createWorkstation(ws);
+    }
+  }
+
   const existingTypes = await storage.getTransactionTypes();
   if (existingTypes.length === 0) {
     const seedTypes = [
@@ -165,13 +181,15 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/shifts", requireAuth, async (_req, res) => {
-    const allShifts = await storage.getShifts();
+  app.get("/api/shifts", requireAuth, async (req, res) => {
+    const cageId = req.query.cageId as string | undefined;
+    const allShifts = await storage.getShifts(cageId);
     return res.json(allShifts);
   });
 
-  app.get("/api/shifts/active", requireAuth, async (_req, res) => {
-    const shift = await storage.getActiveShift();
+  app.get("/api/shifts/active", requireAuth, async (req, res) => {
+    const cageId = req.query.cageId as string | undefined;
+    const shift = await storage.getActiveShift(cageId);
     if (!shift) return res.status(404).json({ message: "No active shift" });
     return res.json(shift);
   });
@@ -191,6 +209,42 @@ export async function registerRoutes(
       const updated = await storage.updateShift(id, req.body);
       if (!updated) return res.status(404).json({ message: "Not found" });
       return res.json(updated);
+    } catch {
+      return res.status(400).json({ message: "Invalid ID" });
+    }
+  });
+
+  app.get("/api/workstations", requireAuth, async (req, res) => {
+    const type = req.query.type as string | undefined;
+    const ws = await storage.getWorkstations(type);
+    return res.json(ws);
+  });
+
+  app.post("/api/workstations", requireAuth, async (req, res) => {
+    try {
+      const ws = await storage.createWorkstation(req.body);
+      return res.status(201).json(ws);
+    } catch (err: any) {
+      return res.status(400).json({ message: err.message || "Failed to create" });
+    }
+  });
+
+  app.patch("/api/workstations/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseId(req.params.id);
+      const updated = await storage.updateWorkstation(id, req.body);
+      if (!updated) return res.status(404).json({ message: "Not found" });
+      return res.json(updated);
+    } catch {
+      return res.status(400).json({ message: "Invalid ID" });
+    }
+  });
+
+  app.delete("/api/workstations/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseId(req.params.id);
+      await storage.deleteWorkstation(id);
+      return res.json({ message: "Deleted" });
     } catch {
       return res.status(400).json({ message: "Invalid ID" });
     }

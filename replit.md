@@ -1,7 +1,7 @@
-# Casino Cage Management System
+# Casino Management System
 
 ## Overview
-A casino cage management application for tracking all financial transactions in/out of the cage. Supports multi-language (EN/DE), shift management, and configurable transaction types.
+A comprehensive casino management system with a main launcher for selecting applications (Rezeption, Cage, Table, Setup). Each application has its own sub-modules. Table and cage names are configurable in the backoffice/setup.
 
 ## Architecture
 - **Frontend**: React + TypeScript + Vite + Tailwind CSS + shadcn/ui
@@ -11,42 +11,56 @@ A casino cage management application for tracking all financial transactions in/
 - **State Management**: TanStack Query v5
 
 ## Key Features
-- Login with username/password (default: admin/admin)
-- English/German language toggle
-- Cage transaction view: IN (left) / OUT (right) split layout
-- Transaction types: Cash, Credit Card, Cashless, Ticket In/Out, Credit/Fill between cages, Jeton operations
-- Shift management: Open/Close shifts, counting, confirmation, handover
-- Back Office: CRUD for transaction types (define IN/OUT types)
-- Fixed or Floating opening/closing inventory
+- **Main Launcher**: Central hub to select Rezeption, Cage, Table, or Setup applications
+- **Cage App**: Transaction tracking (IN/OUT), shift management, back office config
+- **Setup**: Configurable workstations (Cage names, Table names) via backoffice
+- **Login**: Username/password authentication (default: admin/admin)
+- **i18n**: English/German language toggle throughout
+
+## Application Structure
+- **Rezeption** → Coming soon placeholder
+- **Cage** → Sub-menu: Cage 01, Cage 02, Main Cage, Petty Cash (configurable)
+- **Table** → Sub-menu: Table 01, Table 02, Table 03 (names configurable in setup)
+- **Setup** → Slot Setup, Table Setup, Cage Setup, Rezeption Setup, Bonus Configuration
 
 ## File Structure
-- `shared/schema.ts` - Database schema (users, transaction_types, transactions, shifts)
+- `shared/schema.ts` - DB schema (users, transaction_types, transactions, shifts, workstations)
 - `shared/i18n.ts` - EN/DE translations
 - `server/db.ts` - Database connection
 - `server/storage.ts` - Storage layer (DatabaseStorage)
 - `server/routes.ts` - API routes with session auth + seed data
-- `client/src/App.tsx` - Main app with auth routing
+- `client/src/App.tsx` - Main app with routing
 - `client/src/lib/i18n-context.tsx` - Language context provider
 - `client/src/lib/auth-context.tsx` - Auth context provider
+- `client/src/pages/launcher.tsx` - Main launcher/dashboard
 - `client/src/pages/login.tsx` - Login page
-- `client/src/pages/cage.tsx` - Main cage transaction view
-- `client/src/pages/shifts.tsx` - Shift management
+- `client/src/pages/cage.tsx` - Cage transaction view (parameterized by cageId)
+- `client/src/pages/shifts.tsx` - Shift management (parameterized by cageId)
 - `client/src/pages/backoffice.tsx` - Transaction type management
-- `client/src/components/app-layout.tsx` - Sidebar layout
+- `client/src/pages/setup-workstations.tsx` - Workstation CRUD (tables, cages)
+- `client/src/pages/coming-soon.tsx` - Placeholder for unbuilt modules
+- `client/src/components/app-layout.tsx` - Sidebar layout for cage app
 - `client/src/components/language-toggle.tsx` - EN/DE toggle
 - `client/src/components/transaction-dialog.tsx` - Transaction entry dialog
 
 ## API Endpoints
-- POST /api/auth/login - Login
-- GET /api/auth/me - Current user
-- POST /api/auth/logout - Logout
-- GET/POST /api/transaction-types - List/Create transaction types
-- PATCH/DELETE /api/transaction-types/:id - Update/Delete
-- GET/POST /api/transactions - List/Create transactions
-- GET/POST /api/shifts - List/Create shifts
-- GET /api/shifts/active - Get active shift
-- PATCH /api/shifts/:id - Update shift
+- POST /api/auth/login, GET /api/auth/me, POST /api/auth/logout
+- GET/POST /api/transaction-types, PATCH/DELETE /api/transaction-types/:id
+- GET/POST /api/transactions
+- GET/POST /api/shifts, GET /api/shifts/active, PATCH /api/shifts/:id
+- GET/POST /api/workstations, PATCH/DELETE /api/workstations/:id
+
+## Routes (Frontend)
+- / - Main launcher
+- /cage/:cageId - Cage app (e.g., /cage/cage-01, /cage/main-cage)
+- /cage/:cageId/shifts - Shift management for cage
+- /cage/:cageId/backoffice - Transaction type config for cage
+- /setup/tables - Table workstation setup
+- /setup/cages - Cage workstation setup
+- /rezeption, /table/:tableId, /setup/slots, /setup/rezeption, /setup/bonus - Coming soon
 
 ## Default Data
 - Admin user: admin/admin
-- 18 pre-seeded transaction types covering all required categories
+- 4 cage workstations: Cage 01, Cage 02, Main Cage, Petty Cash
+- 3 table workstations: Table 01, Table 02, Table 03
+- 18 pre-seeded transaction types

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useLocation, Link } from "wouter";
+import { useLocation, Link, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
 import { useAuth } from "@/lib/auth-context";
 import { LanguageToggle } from "./language-toggle";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import type { Workstation } from "@shared/schema";
 import {
   Landmark,
   LayoutGrid,
@@ -14,6 +15,7 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
+  Home,
 } from "lucide-react";
 
 interface AppLayoutProps {
@@ -21,16 +23,40 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { user, logout } = useAuth();
   const [location] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
+  const cageIdMatch = location.match(/^\/cage\/([^/]+)/);
+  const cageId = cageIdMatch ? cageIdMatch[1] : "main";
+
+  const { data: workstations = [] } = useQuery<Workstation[]>({
+    queryKey: ["/api/workstations", "cage"],
+    queryFn: async () => {
+      const res = await fetch("/api/workstations?type=cage", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const currentCage = workstations.find((ws) => ws.code === cageId);
+  const cageLabel = currentCage
+    ? (lang === "de" ? currentCage.nameDe : currentCage.nameEn)
+    : t("cage");
+
+  const basePath = `/cage/${cageId}`;
+
   const navItems = [
-    { path: "/", label: t("cage"), icon: LayoutGrid },
-    { path: "/shifts", label: t("shifts"), icon: Clock },
-    { path: "/backoffice", label: t("backoffice"), icon: Settings2 },
+    { path: basePath, label: t("cage"), icon: LayoutGrid, exact: true },
+    { path: `${basePath}/shifts`, label: t("shifts"), icon: Clock, exact: false },
+    { path: `${basePath}/backoffice`, label: t("backoffice"), icon: Settings2, exact: false },
   ];
+
+  const isNavActive = (path: string, exact: boolean) => {
+    if (exact) return location === path;
+    return location.startsWith(path);
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -41,19 +67,30 @@ export function AppLayout({ children }: AppLayoutProps) {
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <h1 className="font-bold text-sm text-slate-900 truncate">{t("appTitle")}</h1>
+              <h1 className="font-bold text-sm text-slate-900 truncate">{cageLabel}</h1>
+              <p className="text-xs text-slate-400 truncate">{t("appTitle")}</p>
             </div>
           )}
         </div>
 
         <nav className="flex-1 p-2 space-y-1">
+          <Link href="/">
+            <div
+              data-testid="nav-home"
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all text-sm font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-700 ${collapsed ? "justify-center" : ""}`}
+            >
+              <Home className="w-4.5 h-4.5 shrink-0" />
+              {!collapsed && <span className="truncate">{t("backToMain")}</span>}
+            </div>
+          </Link>
+          <div className="h-px bg-slate-100 my-1" />
           {navItems.map((item) => {
-            const isActive = location === item.path;
+            const isActive = isNavActive(item.path, item.exact);
             const Icon = item.icon;
             return (
               <Link key={item.path} href={item.path}>
                 <div
-                  data-testid={`nav-${item.path === "/" ? "cage" : item.path.slice(1)}`}
+                  data-testid={`nav-${item.path === basePath ? "cage" : item.path.split("/").pop()}`}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all text-sm font-medium ${
                     isActive
                       ? "bg-emerald-50 text-emerald-700 shadow-sm"

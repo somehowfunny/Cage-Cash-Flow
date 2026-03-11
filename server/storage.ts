@@ -1,11 +1,12 @@
 import { eq, desc, and } from "drizzle-orm";
 import { db } from "./db";
 import {
-  users, transactionTypes, transactions, shifts,
+  users, transactionTypes, transactions, shifts, workstations,
   type User, type InsertUser,
   type TransactionType, type InsertTransactionType,
   type Transaction, type InsertTransaction,
   type Shift, type InsertShift,
+  type Workstation, type InsertWorkstation,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -22,11 +23,17 @@ export interface IStorage {
   getTransactions(shiftId?: number): Promise<Transaction[]>;
   createTransaction(tx: InsertTransaction): Promise<Transaction>;
 
-  getShifts(): Promise<Shift[]>;
-  getActiveShift(): Promise<Shift | undefined>;
+  getShifts(cageId?: string): Promise<Shift[]>;
+  getActiveShift(cageId?: string): Promise<Shift | undefined>;
   getShift(id: number): Promise<Shift | undefined>;
   createShift(shift: InsertShift): Promise<Shift>;
   updateShift(id: number, data: Partial<Shift>): Promise<Shift | undefined>;
+
+  getWorkstations(type?: string): Promise<Workstation[]>;
+  getWorkstation(id: number): Promise<Workstation | undefined>;
+  createWorkstation(ws: InsertWorkstation): Promise<Workstation>;
+  updateWorkstation(id: number, data: Partial<InsertWorkstation>): Promise<Workstation | undefined>;
+  deleteWorkstation(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -80,15 +87,19 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async getShifts(): Promise<Shift[]> {
+  async getShifts(cageId?: string): Promise<Shift[]> {
+    if (cageId) {
+      return db.select().from(shifts).where(eq(shifts.cageId, cageId)).orderBy(desc(shifts.openedAt));
+    }
     return db.select().from(shifts).orderBy(desc(shifts.openedAt));
   }
 
-  async getActiveShift(): Promise<Shift | undefined> {
+  async getActiveShift(cageId?: string): Promise<Shift | undefined> {
+    const targetCage = cageId || "main";
     const [shift] = await db.select().from(shifts)
       .where(
         and(
-          eq(shifts.cageId, "main"),
+          eq(shifts.cageId, targetCage),
           eq(shifts.status, "open")
         )
       )
@@ -99,7 +110,7 @@ export class DatabaseStorage implements IStorage {
     const [countingShift] = await db.select().from(shifts)
       .where(
         and(
-          eq(shifts.cageId, "main"),
+          eq(shifts.cageId, targetCage),
           eq(shifts.status, "counting")
         )
       )
@@ -110,7 +121,7 @@ export class DatabaseStorage implements IStorage {
     const [confirmedShift] = await db.select().from(shifts)
       .where(
         and(
-          eq(shifts.cageId, "main"),
+          eq(shifts.cageId, targetCage),
           eq(shifts.status, "confirmed")
         )
       )
@@ -138,6 +149,32 @@ export class DatabaseStorage implements IStorage {
     delete updateData.openedAt;
     const [updated] = await db.update(shifts).set(updateData).where(eq(shifts.id, id)).returning();
     return updated;
+  }
+
+  async getWorkstations(type?: string): Promise<Workstation[]> {
+    if (type) {
+      return db.select().from(workstations).where(eq(workstations.type, type)).orderBy(workstations.sortOrder);
+    }
+    return db.select().from(workstations).orderBy(workstations.sortOrder);
+  }
+
+  async getWorkstation(id: number): Promise<Workstation | undefined> {
+    const [ws] = await db.select().from(workstations).where(eq(workstations.id, id));
+    return ws;
+  }
+
+  async createWorkstation(ws: InsertWorkstation): Promise<Workstation> {
+    const [created] = await db.insert(workstations).values(ws).returning();
+    return created;
+  }
+
+  async updateWorkstation(id: number, data: Partial<InsertWorkstation>): Promise<Workstation | undefined> {
+    const [updated] = await db.update(workstations).set(data).where(eq(workstations.id, id)).returning();
+    return updated;
+  }
+
+  async deleteWorkstation(id: number): Promise<void> {
+    await db.delete(workstations).where(eq(workstations.id, id));
   }
 }
 
