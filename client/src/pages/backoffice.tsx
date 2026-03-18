@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -12,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -24,15 +26,60 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { TransactionType, InsertTransactionType } from "@shared/schema";
-import { Plus, Pencil, Trash2, Settings2, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import type { TransactionType, TransactionWithShift } from "@shared/schema";
+import {
+  Plus, Pencil, Trash2, Settings2, ArrowDownLeft, ArrowUpRight,
+  ClipboardList, Lock, ShieldCheck, Clock,
+} from "lucide-react";
 
 const CATEGORIES = ["cash", "credit_card", "cashless", "ticket", "credit_fill", "jeton", "inventory", "other"];
 
+function formatDateTime(raw: string | Date | null | undefined): string {
+  if (!raw) return "—";
+  const d = typeof raw === "string" ? new Date(raw) : raw;
+  if (isNaN(d.getTime())) return "—";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${dd}.${mm}.${yyyy} ${hh}:${min}:${ss}`;
+}
+
+function formatAmount(amount: string | number | null | undefined): string {
+  if (amount == null) return "0,00";
+  const n = typeof amount === "string" ? parseFloat(amount) : amount;
+  return n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function shiftStatusColor(status: string) {
+  if (status === "open") return "bg-emerald-100 text-emerald-700";
+  if (status === "counting") return "bg-yellow-100 text-yellow-700";
+  if (status === "confirmed") return "bg-blue-100 text-blue-700";
+  if (status === "closed") return "bg-slate-100 text-slate-500";
+  return "bg-slate-100 text-slate-500";
+}
+
 export default function BackofficePage() {
+  const params = useParams<{ cageId: string }>();
+  const cageId = params.cageId || "main";
   const { t, lang } = useI18n();
   const { toast } = useToast();
-  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<"records" | "types">("records");
+
+  // ── Transaction Records state ──────────────────────────────────────────────
+  const [pendingEditTx, setPendingEditTx] = useState<TransactionWithShift | null>(null);
+  const [adminDialogOpen, setAdminDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [adminUser, setAdminUser] = useState("");
+  const [adminPass, setAdminPass] = useState("");
+  const [adminError, setAdminError] = useState("");
+  const [editForm, setEditForm] = useState({ amount: "", description: "", referenceNumber: "", tableNumber: "" });
+
+  // ── Transaction Types state ────────────────────────────────────────────────
+  const [typeDialogOpen, setTypeDialogOpen] = useState(false);
   const [editingType, setEditingType] = useState<TransactionType | null>(null);
   const [formData, setFormData] = useState({
     code: "",
@@ -44,8 +91,54 @@ export default function BackofficePage() {
     sortOrder: 0,
   });
 
+  // ── Queries ────────────────────────────────────────────────────────────────
+  const { data: txRecords = [], isLoading: recordsLoading } = useQuery<TransactionWithShift[]>({
+    queryKey: ["/api/transactions", cageId],
+    queryFn: async () => {
+      const res = await fetch(`/api/transactions?cageId=${cageId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load");
+      return res.json();
+    },
+  });
+
   const { data: transactionTypes = [] } = useQuery<TransactionType[]>({
     queryKey: ["/api/transaction-types"],
+  });
+
+  const typeById = Object.fromEntries(transactionTypes.map((tt) => [tt.id, tt]));
+
+  // ── Mutations ──────────────────────────────────────────────────────────────
+  const verifyAdminMutation = useMutation({
+    mutationFn: async ({ username, password }: { username: string; password: string }) => {
+      await apiRequest("POST", "/api/auth/verify", { username, password });
+    },
+    onSuccess: () => {
+      setAdminDialogOpen(false);
+      setAdminUser("");
+      setAdminPass("");
+      setAdminError("");
+      openEditDialog(pendingEditTx!);
+    },
+    onError: () => {
+      setAdminError(t("invalidAdminCredentials"));
+    },
+  });
+
+  const updateTxMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof editForm }) => {
+      await apiRequest("PATCH", `/api/transactions/${id}`, {
+        amount: data.amount || undefined,
+        description: data.description || undefined,
+        referenceNumber: data.referenceNumber || undefined,
+        tableNumber: data.tableNumber || undefined,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions", cageId] });
+      toast({ title: t("transactionUpdated") });
+      setEditDialogOpen(false);
+      setPendingEditTx(null);
+    },
   });
 
   const createMutation = useMutation({
@@ -55,7 +148,7 @@ export default function BackofficePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/transaction-types"] });
       toast({ title: t("transactionTypeAdded") });
-      resetForm();
+      resetTypeForm();
     },
   });
 
@@ -66,7 +159,7 @@ export default function BackofficePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/transaction-types"] });
       toast({ title: t("transactionTypeUpdated") });
-      resetForm();
+      resetTypeForm();
     },
   });
 
@@ -80,10 +173,11 @@ export default function BackofficePage() {
     },
   });
 
-  const resetForm = () => {
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  const resetTypeForm = () => {
     setFormData({ code: "", nameEn: "", nameDe: "", direction: "in", category: "cash", isActive: true, sortOrder: 0 });
     setEditingType(null);
-    setDialogOpen(false);
+    setTypeDialogOpen(false);
   };
 
   const openEdit = (tt: TransactionType) => {
@@ -97,16 +191,38 @@ export default function BackofficePage() {
       isActive: tt.isActive,
       sortOrder: tt.sortOrder,
     });
-    setDialogOpen(true);
+    setTypeDialogOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleTypeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingType) {
       updateMutation.mutate({ id: editingType.id, data: formData });
     } else {
       createMutation.mutate(formData);
     }
+  };
+
+  const handleEditRecord = (tx: TransactionWithShift) => {
+    setPendingEditTx(tx);
+    if (tx.shiftStatus === "closed") {
+      setAdminUser("");
+      setAdminPass("");
+      setAdminError("");
+      setAdminDialogOpen(true);
+    } else {
+      openEditDialog(tx);
+    }
+  };
+
+  const openEditDialog = (tx: TransactionWithShift) => {
+    setEditForm({
+      amount: tx.amount != null ? String(tx.amount) : "",
+      description: tx.description || "",
+      referenceNumber: tx.referenceNumber || "",
+      tableNumber: tx.tableNumber || "",
+    });
+    setEditDialogOpen(true);
   };
 
   const getCategoryLabel = (cat: string) => {
@@ -121,7 +237,122 @@ export default function BackofficePage() {
   const inTypes = transactionTypes.filter((tt) => tt.direction === "in").sort((a, b) => a.sortOrder - b.sortOrder);
   const outTypes = transactionTypes.filter((tt) => tt.direction === "out").sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const renderTable = (types: TransactionType[], direction: "in" | "out") => {
+  // ── Render: Transaction Records tab ───────────────────────────────────────
+  const renderRecordsTab = () => (
+    <Card className="border border-slate-200">
+      <CardHeader className="py-3 px-4 bg-gradient-to-r from-slate-50 to-slate-100/50">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ClipboardList className="w-5 h-5 text-slate-600" />
+          <span className="text-slate-800">{t("tabTransactionRecords")}</span>
+          <span className="text-xs font-normal text-slate-400 ml-auto">{txRecords.length}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-44">{t("dateTimeCol")}</TableHead>
+                <TableHead className="w-20">{t("shift")}</TableHead>
+                <TableHead className="w-24">{t("status")}</TableHead>
+                <TableHead>{t("type")}</TableHead>
+                <TableHead className="w-20">{t("direction")}</TableHead>
+                <TableHead className="w-32 text-right">{t("amount")}</TableHead>
+                <TableHead className="w-32">{t("reference")}</TableHead>
+                <TableHead className="w-16">{t("actions")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {recordsLoading && (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-slate-400 text-sm">
+                    Loading…
+                  </TableCell>
+                </TableRow>
+              )}
+              {!recordsLoading && txRecords.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-slate-400 text-sm">
+                    {t("noTransactionRecords")}
+                  </TableCell>
+                </TableRow>
+              )}
+              {txRecords.map((tx) => {
+                const txType = typeById[tx.transactionTypeId];
+                const isClosed = tx.shiftStatus === "closed";
+                return (
+                  <TableRow
+                    key={tx.id}
+                    className={isClosed ? "opacity-80 bg-slate-50/40" : ""}
+                    data-testid={`bo-tx-row-${tx.id}`}
+                  >
+                    <TableCell className="font-mono text-xs text-slate-600">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                        {formatDateTime(tx.createdAt)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs font-semibold text-slate-700">
+                      #{tx.shiftNumber}
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={`text-xs ${shiftStatusColor(tx.shiftStatus)}`}>
+                        {tx.shiftStatus}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm font-medium">
+                        {txType ? (lang === "de" ? txType.nameDe : txType.nameEn) : `#${tx.transactionTypeId}`}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {tx.direction === "in" ? (
+                        <Badge className="bg-emerald-100 text-emerald-700 text-xs gap-1">
+                          <ArrowDownLeft className="w-3 h-3" /> IN
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-amber-100 text-amber-700 text-xs gap-1">
+                          <ArrowUpRight className="w-3 h-3" /> OUT
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm font-semibold">
+                      {tx.direction === "in" ? (
+                        <span className="text-emerald-700">+{formatAmount(tx.amount)}</span>
+                      ) : (
+                        <span className="text-amber-700">−{formatAmount(tx.amount)}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-slate-500">
+                      {tx.referenceNumber || "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleEditRecord(tx)}
+                        data-testid={`btn-edit-tx-${tx.id}`}
+                        title={isClosed ? t("closedShiftLabel") : t("editTransaction")}
+                      >
+                        {isClosed ? (
+                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        ) : (
+                          <Pencil className="w-3.5 h-3.5" />
+                        )}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  // ── Render: Transaction Types tab ──────────────────────────────────────────
+  const renderTypeTable = (types: TransactionType[], direction: "in" | "out") => {
     const isIn = direction === "in";
     return (
       <Card className={`border-2 ${isIn ? "border-emerald-200" : "border-amber-200"}`}>
@@ -197,36 +428,194 @@ export default function BackofficePage() {
     );
   };
 
+  // ── Main render ────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Settings2 className="w-5 h-5 text-slate-600" />
-          <h2 className="text-lg font-semibold">{t("manageTypes")}</h2>
-        </div>
-        <Button
-          data-testid="button-add-type"
-          onClick={() => { resetForm(); setDialogOpen(true); }}
-          className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white"
+    <div className="space-y-5">
+      {/* Tab bar */}
+      <div className="flex items-center gap-3">
+        <button
+          data-testid="tab-transaction-records"
+          onClick={() => setActiveTab("records")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            activeTab === "records"
+              ? "bg-slate-800 text-white shadow-sm"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
         >
-          <Plus className="w-4 h-4 mr-2" />
-          {t("addNew")}
-        </Button>
+          <ClipboardList className="w-4 h-4" />
+          {t("tabTransactionRecords")}
+        </button>
+        <button
+          data-testid="tab-transaction-types"
+          onClick={() => setActiveTab("types")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            activeTab === "types"
+              ? "bg-slate-800 text-white shadow-sm"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <Settings2 className="w-4 h-4" />
+          {t("tabTransactionTypes")}
+        </button>
+
+        {activeTab === "types" && (
+          <Button
+            data-testid="button-add-type"
+            onClick={() => { resetTypeForm(); setTypeDialogOpen(true); }}
+            className="ml-auto bg-gradient-to-r from-emerald-600 to-emerald-700 text-white"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            {t("addNew")}
+          </Button>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {renderTable(inTypes, "in")}
-        {renderTable(outTypes, "out")}
-      </div>
+      {/* Tab content */}
+      {activeTab === "records" && renderRecordsTab()}
+      {activeTab === "types" && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {renderTypeTable(inTypes, "in")}
+          {renderTypeTable(outTypes, "out")}
+        </div>
+      )}
 
-      <Dialog open={dialogOpen} onOpenChange={resetForm}>
+      {/* ── Admin Confirm Dialog ─────────────────────────────────────────── */}
+      <Dialog open={adminDialogOpen} onOpenChange={(open) => { if (!open) { setAdminDialogOpen(false); setAdminError(""); } }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-amber-600" />
+              {t("adminConfirmRequired")}
+            </DialogTitle>
+            <DialogDescription>{t("adminConfirmDesc")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {pendingEditTx && (
+              <div className="bg-slate-50 rounded-lg px-3 py-2 text-xs text-slate-600 font-mono space-y-0.5">
+                <div><span className="text-slate-400">Shift:</span> #{pendingEditTx.shiftNumber} · {pendingEditTx.shiftStatus}</div>
+                <div><span className="text-slate-400">Time:</span> {formatDateTime(pendingEditTx.createdAt)}</div>
+                <div><span className="text-slate-400">Amount:</span> {pendingEditTx.direction === "in" ? "+" : "−"}{formatAmount(pendingEditTx.amount)}</div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Input
+                data-testid="input-admin-username"
+                placeholder={t("username")}
+                value={adminUser}
+                onChange={(e) => setAdminUser(e.target.value)}
+                autoComplete="username"
+              />
+              <Input
+                data-testid="input-admin-password"
+                type="password"
+                placeholder={t("password")}
+                value={adminPass}
+                onChange={(e) => setAdminPass(e.target.value)}
+                autoComplete="current-password"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && adminUser && adminPass) {
+                    verifyAdminMutation.mutate({ username: adminUser, password: adminPass });
+                  }
+                }}
+              />
+              {adminError && (
+                <p className="text-xs text-red-600 font-medium" data-testid="text-admin-error">{adminError}</p>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setAdminDialogOpen(false); setAdminError(""); }}>
+              {t("cancel")}
+            </Button>
+            <Button
+              data-testid="btn-verify-admin"
+              disabled={!adminUser || !adminPass || verifyAdminMutation.isPending}
+              onClick={() => verifyAdminMutation.mutate({ username: adminUser, password: adminPass })}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              <ShieldCheck className="w-4 h-4 mr-2" />
+              {t("verifyAndEdit")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Edit Transaction Dialog ──────────────────────────────────────── */}
+      <Dialog open={editDialogOpen} onOpenChange={(open) => { if (!open) setEditDialogOpen(false); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-4 h-4" />
+              {t("editTransaction")}
+            </DialogTitle>
+            {pendingEditTx && (
+              <DialogDescription className="font-mono text-xs">
+                {formatDateTime(pendingEditTx.createdAt)} · Shift #{pendingEditTx.shiftNumber}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">{t("amount")}</label>
+              <Input
+                data-testid="input-edit-amount"
+                type="number"
+                step="0.01"
+                value={editForm.amount}
+                onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                className="font-mono"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">{t("reference")}</label>
+              <Input
+                data-testid="input-edit-reference"
+                value={editForm.referenceNumber}
+                onChange={(e) => setEditForm({ ...editForm, referenceNumber: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">{t("tableNumber")}</label>
+              <Input
+                data-testid="input-edit-table"
+                value={editForm.tableNumber}
+                onChange={(e) => setEditForm({ ...editForm, tableNumber: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">{t("description")}</label>
+              <Input
+                data-testid="input-edit-description"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button
+              data-testid="btn-save-edit-tx"
+              disabled={updateTxMutation.isPending}
+              onClick={() => pendingEditTx && updateTxMutation.mutate({ id: pendingEditTx.id, data: editForm })}
+              className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white"
+            >
+              {t("save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Transaction Type Dialog ──────────────────────────────────────── */}
+      <Dialog open={typeDialogOpen} onOpenChange={resetTypeForm}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editingType ? t("edit") : t("add")} — {t("transactionTypes")}
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleTypeSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">{t("code")} *</label>
@@ -304,7 +693,7 @@ export default function BackofficePage() {
               <label className="text-sm font-medium">{t("active")}</label>
             </div>
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={resetForm}>
+              <Button type="button" variant="outline" onClick={resetTypeForm}>
                 {t("cancel")}
               </Button>
               <Button

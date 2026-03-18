@@ -160,6 +160,22 @@ export async function registerRoutes(
     });
   });
 
+  app.post("/api/auth/verify", requireAuth, async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ message: "Username and password required" });
+      }
+      const user = await storage.getUserByUsername(username);
+      if (!user || user.password !== password) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      return res.json({ verified: true });
+    } catch (err) {
+      return res.status(500).json({ message: "Server error" });
+    }
+  });
+
   app.get("/api/transaction-types", requireAuth, async (_req, res) => {
     const types = await storage.getTransactionTypes();
     return res.json(types);
@@ -196,8 +212,12 @@ export async function registerRoutes(
   });
 
   app.get("/api/transactions", requireAuth, async (req, res) => {
-    const shiftId = req.query.shiftId ? parseInt(req.query.shiftId as string) : undefined;
-    const txs = await storage.getTransactions(shiftId);
+    const { shiftId, cageId } = req.query;
+    if (cageId) {
+      const txs = await storage.getTransactionsByCageId(cageId as string);
+      return res.json(txs);
+    }
+    const txs = await storage.getTransactions(shiftId ? parseInt(shiftId as string) : undefined);
     return res.json(txs);
   });
 
@@ -207,6 +227,18 @@ export async function registerRoutes(
       return res.status(201).json(tx);
     } catch (err: any) {
       return res.status(400).json({ message: err.message || "Failed to create" });
+    }
+  });
+
+  app.patch("/api/transactions/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseId(req.params.id);
+      const { amount, description, referenceNumber, tableNumber } = req.body;
+      const updated = await storage.updateTransaction(id, { amount, description, referenceNumber, tableNumber });
+      if (!updated) return res.status(404).json({ message: "Transaction not found" });
+      return res.json(updated);
+    } catch (err: any) {
+      return res.status(400).json({ message: err.message || "Failed to update" });
     }
   });
 

@@ -7,6 +7,7 @@ import {
   type Transaction, type InsertTransaction,
   type Shift, type InsertShift,
   type Workstation, type InsertWorkstation,
+  type TransactionWithShift,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -21,7 +22,9 @@ export interface IStorage {
   deleteTransactionType(id: number): Promise<void>;
 
   getTransactions(shiftId?: number): Promise<Transaction[]>;
+  getTransactionsByCageId(cageId: string): Promise<TransactionWithShift[]>;
   createTransaction(tx: InsertTransaction): Promise<Transaction>;
+  updateTransaction(id: number, data: Partial<Pick<Transaction, "amount" | "description" | "referenceNumber" | "tableNumber">>): Promise<Transaction | undefined>;
 
   getShifts(cageId?: string): Promise<Shift[]>;
   getActiveShift(cageId?: string): Promise<Shift | undefined>;
@@ -82,9 +85,37 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(transactions).orderBy(desc(transactions.createdAt));
   }
 
+  async getTransactionsByCageId(cageId: string): Promise<TransactionWithShift[]> {
+    const rows = await db
+      .select({
+        id: transactions.id,
+        shiftId: transactions.shiftId,
+        transactionTypeId: transactions.transactionTypeId,
+        amount: transactions.amount,
+        direction: transactions.direction,
+        description: transactions.description,
+        performedBy: transactions.performedBy,
+        tableNumber: transactions.tableNumber,
+        referenceNumber: transactions.referenceNumber,
+        createdAt: transactions.createdAt,
+        shiftStatus: shifts.status,
+        shiftNumber: shifts.shiftNumber,
+      })
+      .from(transactions)
+      .innerJoin(shifts, eq(transactions.shiftId, shifts.id))
+      .where(eq(shifts.cageId, cageId))
+      .orderBy(desc(shifts.shiftNumber), desc(transactions.createdAt));
+    return rows as TransactionWithShift[];
+  }
+
   async createTransaction(tx: InsertTransaction): Promise<Transaction> {
     const [created] = await db.insert(transactions).values(tx).returning();
     return created;
+  }
+
+  async updateTransaction(id: number, data: Partial<Pick<Transaction, "amount" | "description" | "referenceNumber" | "tableNumber">>): Promise<Transaction | undefined> {
+    const [updated] = await db.update(transactions).set(data).where(eq(transactions.id, id)).returning();
+    return updated;
   }
 
   async getShifts(cageId?: string): Promise<Shift[]> {

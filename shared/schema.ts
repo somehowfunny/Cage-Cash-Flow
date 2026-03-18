@@ -88,6 +88,11 @@ export const insertWorkstationSchema = createInsertSchema(workstations).omit({ i
 export type InsertWorkstation = z.infer<typeof insertWorkstationSchema>;
 export type Workstation = typeof workstations.$inferSelect;
 
+export type TransactionWithShift = Transaction & {
+  shiftStatus: string;
+  shiftNumber: number;
+};
+
 export const loginSchema = z.object({
   username: z.string().min(1),
   password: z.string().min(1),
