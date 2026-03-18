@@ -1,7 +1,9 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import { storage } from "./storage";
+import { pool } from "./db";
 import { loginSchema, insertTransactionTypeSchema } from "@shared/schema";
 
 declare module "express-session" {
@@ -108,15 +110,24 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  const isProduction = process.env.NODE_ENV === "production";
+  const PgSession = connectPgSimple(session);
+  const sessionStore = isProduction
+    ? new PgSession({ pool, createTableIfMissing: true })
+    : undefined;
+
+  app.set("trust proxy", 1);
   app.use(
     session({
+      store: sessionStore,
       secret: process.env.SESSION_SECRET || "cage-session-secret-dev",
       resave: false,
       saveUninitialized: false,
       cookie: {
-        secure: false,
+        secure: isProduction,
         httpOnly: true,
         maxAge: 24 * 60 * 60 * 1000,
+        sameSite: isProduction ? "lax" : false,
       },
     })
   );
