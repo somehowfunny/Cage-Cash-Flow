@@ -32,31 +32,60 @@ async function seedData() {
     }
   }
 
-  const existingTypes = await storage.getTransactionTypes();
-  if (existingTypes.length === 0) {
-    const seedTypes = [
-      { code: "CASH_IN", nameEn: "Cash In", nameDe: "Bargeld Rein", direction: "in", category: "cash", sortOrder: 1, isActive: true },
-      { code: "CASH_OUT", nameEn: "Cash Out", nameDe: "Bargeld Raus", direction: "out", category: "cash", sortOrder: 1, isActive: true },
-      { code: "CC_IN", nameEn: "Credit Card In", nameDe: "Kreditkarte Rein", direction: "in", category: "credit_card", sortOrder: 2, isActive: true },
-      { code: "CC_OUT", nameEn: "Credit Card Out", nameDe: "Kreditkarte Raus", direction: "out", category: "credit_card", sortOrder: 2, isActive: true },
-      { code: "CASHLESS_IN", nameEn: "Cashless In", nameDe: "Bargeldlos Rein", direction: "in", category: "cashless", sortOrder: 3, isActive: true },
-      { code: "CASHLESS_OUT", nameEn: "Cashless Out", nameDe: "Bargeldlos Raus", direction: "out", category: "cashless", sortOrder: 3, isActive: true },
-      { code: "TICKET_IN", nameEn: "Ticket In", nameDe: "Ticket Rein", direction: "in", category: "ticket", sortOrder: 4, isActive: true },
-      { code: "TICKET_OUT", nameEn: "Ticket Out", nameDe: "Ticket Raus", direction: "out", category: "ticket", sortOrder: 4, isActive: true },
-      { code: "CF_CAGE_IN", nameEn: "Credit/Fill from Cage", nameDe: "Kredit/Füllung von Kasse", direction: "in", category: "credit_fill", sortOrder: 5, isActive: true },
-      { code: "CF_CAGE_OUT", nameEn: "Credit/Fill to Cage", nameDe: "Kredit/Füllung an Kasse", direction: "out", category: "credit_fill", sortOrder: 5, isActive: true },
-      { code: "CF_MAIN_IN", nameEn: "Credit/Fill from Main Cage", nameDe: "Kredit/Füllung von Hauptkasse", direction: "in", category: "credit_fill", sortOrder: 6, isActive: true },
-      { code: "CF_MAIN_OUT", nameEn: "Credit/Fill to Main Cage", nameDe: "Kredit/Füllung an Hauptkasse", direction: "out", category: "credit_fill", sortOrder: 6, isActive: true },
-      { code: "JETON_BUY", nameEn: "Jeton Buy Back", nameDe: "Jeton Rückkauf", direction: "in", category: "jeton", sortOrder: 7, isActive: true },
-      { code: "JETON_SELL", nameEn: "Jeton Selling", nameDe: "Jeton Verkauf", direction: "out", category: "jeton", sortOrder: 7, isActive: true },
-      { code: "JETON_RECV", nameEn: "Receive Jetons from Table", nameDe: "Jetons vom Tisch empfangen", direction: "in", category: "jeton", sortOrder: 8, isActive: true },
-      { code: "JETON_SEND", nameEn: "Send Jetons to Table", nameDe: "Jetons an Tisch senden", direction: "out", category: "jeton", sortOrder: 8, isActive: true },
-      { code: "CF_TABLE_IN", nameEn: "Credit/Fill from Table", nameDe: "Kredit/Füllung vom Tisch", direction: "in", category: "credit_fill", sortOrder: 9, isActive: true },
-      { code: "CF_TABLE_OUT", nameEn: "Credit/Fill to Table", nameDe: "Kredit/Füllung an Tisch", direction: "out", category: "credit_fill", sortOrder: 9, isActive: true },
-    ];
+  const desiredTypes = [
+    // CASH
+    { code: "CASH_IN",         nameEn: "Cash In",                nameDe: "Bargeld Rein",              direction: "in",  category: "cash",        sortOrder: 1,  isActive: true },
+    { code: "CASH_OUT",        nameEn: "Cash Out",               nameDe: "Bargeld Raus",              direction: "out", category: "cash",        sortOrder: 2,  isActive: true },
+    { code: "JACKPOT_PAID",    nameEn: "Jackpot Paid",           nameDe: "Jackpot Auszahlung",        direction: "in",  category: "cash",        sortOrder: 3,  isActive: true },
+    { code: "HANDPAY_PAID",    nameEn: "Handpay Paid",           nameDe: "Handpay Auszahlung",        direction: "in",  category: "cash",        sortOrder: 4,  isActive: true },
+    { code: "SHORT_PAY",       nameEn: "Short Pay",              nameDe: "Kurzzahlung",               direction: "in",  category: "cash",        sortOrder: 5,  isActive: true },
+    // CREDIT CARD
+    { code: "CC_IN",           nameEn: "Credit Card In",         nameDe: "Kreditkarte Rein",          direction: "in",  category: "credit_card", sortOrder: 10, isActive: true },
+    { code: "CC_OUT",          nameEn: "Credit Card Out",        nameDe: "Kreditkarte Raus",          direction: "out", category: "credit_card", sortOrder: 11, isActive: true },
+    // CASHLESS
+    { code: "CASHLESS_IN",     nameEn: "Cashless In",            nameDe: "Bargeldlos Rein",           direction: "in",  category: "cashless",    sortOrder: 20, isActive: true },
+    { code: "CASHLESS_OUT",    nameEn: "Cashless Out",           nameDe: "Bargeldlos Raus",           direction: "out", category: "cashless",    sortOrder: 21, isActive: true },
+    // TICKET
+    { code: "TICKET_IN",       nameEn: "Ticket In",              nameDe: "Ticket Rein",               direction: "in",  category: "ticket",      sortOrder: 30, isActive: true },
+    { code: "TICKET_OUT",      nameEn: "Ticket Out",             nameDe: "Ticket Raus",               direction: "out", category: "ticket",      sortOrder: 31, isActive: true },
+    // JETONS
+    { code: "JETON_BUY",       nameEn: "Jeton Buy Back",         nameDe: "Jeton Rückkauf",            direction: "in",  category: "jeton",       sortOrder: 40, isActive: true },
+    { code: "JETON_SELL",      nameEn: "Jeton Selling",          nameDe: "Jeton Verkauf",             direction: "out", category: "jeton",       sortOrder: 41, isActive: true },
+    // FILL / CREDIT — MAIN CAGE (locked pairs: FILL_FROM_MAIN ↔ CREDIT_TO_MAIN, CREDIT_FROM_MAIN ↔ FILL_TO_MAIN)
+    { code: "FILL_FROM_MAIN",  nameEn: "Fill from Main Cage",    nameDe: "Füllung von Hauptkasse",    direction: "in",  category: "credit_fill", sortOrder: 50, isActive: true },
+    { code: "CREDIT_TO_MAIN",  nameEn: "Credit to Main Cage",    nameDe: "Kredit an Hauptkasse",      direction: "out", category: "credit_fill", sortOrder: 51, isActive: true },
+    { code: "CREDIT_FROM_MAIN",nameEn: "Credit from Main Cage",  nameDe: "Kredit von Hauptkasse",     direction: "in",  category: "credit_fill", sortOrder: 52, isActive: true },
+    { code: "FILL_TO_MAIN",    nameEn: "Fill to Main Cage",      nameDe: "Füllung an Hauptkasse",     direction: "out", category: "credit_fill", sortOrder: 53, isActive: true },
+    // FILL / CREDIT — OTHER CAGE (locked pairs: FILL_FROM_CAGE ↔ CREDIT_TO_CAGE, CREDIT_FROM_CAGE ↔ FILL_TO_CAGE)
+    { code: "FILL_FROM_CAGE",  nameEn: "Fill from Cage",         nameDe: "Füllung von Kasse",         direction: "in",  category: "credit_fill", sortOrder: 60, isActive: true },
+    { code: "CREDIT_TO_CAGE",  nameEn: "Credit to Cage",         nameDe: "Kredit an Kasse",           direction: "out", category: "credit_fill", sortOrder: 61, isActive: true },
+    { code: "CREDIT_FROM_CAGE",nameEn: "Credit from Cage",       nameDe: "Kredit von Kasse",          direction: "in",  category: "credit_fill", sortOrder: 62, isActive: true },
+    { code: "FILL_TO_CAGE",    nameEn: "Fill to Cage",           nameDe: "Füllung an Kasse",          direction: "out", category: "credit_fill", sortOrder: 63, isActive: true },
+    // FILL / CREDIT — TABLE JETONS (locked pairs: FILL_TO_TABLE ↔ CREDIT_FROM_TABLE)
+    { code: "FILL_TO_TABLE",   nameEn: "Fill to Table",          nameDe: "Füllung an Tisch",          direction: "out", category: "credit_fill", sortOrder: 70, isActive: true },
+    { code: "CREDIT_FROM_TABLE",nameEn:"Credit from Table",      nameDe: "Kredit vom Tisch",          direction: "in",  category: "credit_fill", sortOrder: 71, isActive: true },
+  ];
 
-    for (const tt of seedTypes) {
+  // Codes that are superseded and should be deactivated
+  const deprecatedCodes = new Set([
+    "CF_CAGE_IN", "CF_CAGE_OUT", "CF_MAIN_IN", "CF_MAIN_OUT",
+    "CF_TABLE_IN", "CF_TABLE_OUT", "JETON_RECV", "JETON_SEND",
+  ]);
+
+  const existingTypes = await storage.getTransactionTypes();
+  const byCode = new Map(existingTypes.map((t) => [t.code, t]));
+
+  for (const tt of desiredTypes) {
+    if (byCode.has(tt.code)) {
+      await storage.updateTransactionType(byCode.get(tt.code)!.id, tt);
+    } else {
       await storage.createTransactionType(tt);
+    }
+  }
+
+  for (const existing of existingTypes) {
+    if (deprecatedCodes.has(existing.code)) {
+      await storage.updateTransactionType(existing.id, { isActive: false });
     }
   }
 }
