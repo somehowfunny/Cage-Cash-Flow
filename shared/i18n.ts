@@ -128,6 +128,11 @@ export const translations = {
     comingSoon: "Coming Soon",
     thisModuleComingSoon: "This module is under development.",
     manageWorkstations: "Manage Workstations",
+    counterTransaction: "Counter-Transaction",
+    selectCounterTransaction: "Select counter-transaction (required)",
+    counterTransactionRequired: "You must select a counter-transaction",
+    primaryTransaction: "Primary Transaction",
+    pairSavedSuccess: "Transaction pair recorded successfully",
   },
   de: {
     appTitle: "Casino Kasse Verwaltung",
@@ -256,6 +261,11 @@ export const translations = {
     comingSoon: "Demnächst verfügbar",
     thisModuleComingSoon: "Dieses Modul wird entwickelt.",
     manageWorkstations: "Arbeitsstationen verwalten",
+    counterTransaction: "Gegentransaktion",
+    selectCounterTransaction: "Gegentransaktion auswählen (erforderlich)",
+    counterTransactionRequired: "Sie müssen eine Gegentransaktion auswählen",
+    primaryTransaction: "Primärtransaktion",
+    pairSavedSuccess: "Transaktionspaar erfolgreich erfasst",
   },
 } as const;
 

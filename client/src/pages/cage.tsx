@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { TransactionDialog } from "@/components/transaction-dialog";
+import { TransactionDialog, type PairedTransactionData } from "@/components/transaction-dialog";
 import type { TransactionType, Transaction, Shift } from "@shared/schema";
 import {
   ArrowDownLeft,
@@ -90,22 +90,39 @@ export default function CagePage() {
   });
 
   const createTransaction = useMutation({
-    mutationFn: async (data: { transactionTypeId: number; amount: string; description: string; tableNumber: string; referenceNumber: string; direction: string }) => {
-      await apiRequest("POST", "/api/transactions", {
+    mutationFn: async (data: {
+      primaryTypeId: number;
+      primaryDirection: string;
+      counterTypeId: number;
+      counterDirection: string;
+      amount: string;
+      description: string;
+      tableNumber: string;
+      referenceNumber: string;
+    }) => {
+      const sharedFields = {
         shiftId: activeShift!.id,
-        transactionTypeId: data.transactionTypeId,
         amount: data.amount,
-        direction: data.direction,
         description: data.description || null,
         tableNumber: data.tableNumber || null,
         referenceNumber: data.referenceNumber || null,
         performedBy: user!.id,
+      };
+      await apiRequest("POST", "/api/transactions", {
+        ...sharedFields,
+        transactionTypeId: data.primaryTypeId,
+        direction: data.primaryDirection,
+      });
+      await apiRequest("POST", "/api/transactions", {
+        ...sharedFields,
+        transactionTypeId: data.counterTypeId,
+        direction: data.counterDirection,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/active", cageId] });
-      toast({ title: t("transactionAdded") });
+      toast({ title: t("pairSavedSuccess") });
       setDialogOpen(false);
     },
   });
@@ -137,12 +154,14 @@ export default function CagePage() {
     setDialogOpen(true);
   };
 
-  const handleTransactionSubmit = (data: { amount: string; description: string; tableNumber: string; referenceNumber: string }) => {
+  const handleTransactionSubmit = (data: PairedTransactionData) => {
     if (!selectedType) return;
     createTransaction.mutate({
-      transactionTypeId: selectedType.id,
+      primaryTypeId: selectedType.id,
+      primaryDirection: selectedType.direction,
+      counterTypeId: data.counterType.id,
+      counterDirection: data.counterType.direction,
       amount: data.amount,
-      direction: selectedType.direction,
       description: data.description,
       tableNumber: data.tableNumber,
       referenceNumber: data.referenceNumber,
@@ -349,6 +368,7 @@ export default function CagePage() {
         onClose={() => setDialogOpen(false)}
         onSubmit={handleTransactionSubmit}
         transactionType={selectedType}
+        counterTypes={selectedType?.direction === "in" ? outTypes : inTypes}
         isPending={createTransaction.isPending}
       />
     </div>
