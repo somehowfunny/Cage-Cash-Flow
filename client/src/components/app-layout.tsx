@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
 import { useAuth } from "@/lib/auth-context";
 import { LanguageToggle } from "./language-toggle";
+import { SidebarSummary } from "./sidebar-summary";
 import { Button } from "@/components/ui/button";
 import type { Workstation } from "@shared/schema";
 import {
@@ -60,8 +61,8 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
-      <aside className={`${collapsed ? "w-16" : "w-60"} bg-white border-r border-slate-200 flex flex-col transition-all duration-200 shrink-0`}>
-        <div className={`p-4 border-b border-slate-100 flex items-center ${collapsed ? "justify-center" : "gap-3"}`}>
+      <aside className={`${collapsed ? "w-16" : "w-64"} bg-white border-r border-slate-200 flex flex-col transition-all duration-200 shrink-0`}>
+        <div className={`p-4 border-b border-slate-100 flex items-center shrink-0 ${collapsed ? "justify-center" : "gap-3"}`}>
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
             <Landmark className="w-5 h-5 text-white" />
           </div>
@@ -73,7 +74,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           )}
         </div>
 
-        <nav className="flex-1 p-2 space-y-1">
+        <nav className="p-2 space-y-1 shrink-0">
           <Link href="/">
             <div
               data-testid="nav-home"
@@ -105,7 +106,14 @@ export function AppLayout({ children }: AppLayoutProps) {
           })}
         </nav>
 
-        <div className="p-2 border-t border-slate-100 space-y-2">
+        {!collapsed && (
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-t border-slate-100 pt-2">
+            <SidebarSummary cageId={cageId} />
+          </div>
+        )}
+        {collapsed && <div className="flex-1" />}
+
+        <div className="p-2 border-t border-slate-100 space-y-2 shrink-0">
           {!collapsed && (
             <div className="px-3 py-2">
               <LanguageToggle />

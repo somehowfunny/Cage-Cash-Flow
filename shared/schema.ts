@@ -46,6 +46,8 @@ export const shifts = pgTable("shifts", {
   inventoryType: text("inventory_type").notNull().default("fixed"), // 'fixed' or 'floating'
   openingInventory: numeric("opening_inventory").notNull().default("0"),
   closingInventory: numeric("closing_inventory"),
+  openingJetonInventory: numeric("opening_jeton_inventory").notNull().default("0"),
+  closingJetonInventory: numeric("closing_jeton_inventory"),
   handoverNotes: text("handover_notes"),
   openedAt: timestamp("opened_at").notNull().defaultNow(),
   closedAt: timestamp("closed_at"),

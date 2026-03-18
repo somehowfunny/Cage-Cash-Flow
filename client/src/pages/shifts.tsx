@@ -42,7 +42,9 @@ export default function ShiftsPage() {
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [countDialogOpen, setCountDialogOpen] = useState(false);
   const [openingInventory, setOpeningInventory] = useState("0");
+  const [openingJetonInventory, setOpeningJetonInventory] = useState("0");
   const [closingInventory, setClosingInventory] = useState("0");
+  const [closingJetonInventory, setClosingJetonInventory] = useState("0");
   const [inventoryType, setInventoryType] = useState<"fixed" | "floating">("fixed");
   const [handoverNotes, setHandoverNotes] = useState("");
 
@@ -76,6 +78,7 @@ export default function ShiftsPage() {
         openedBy: user!.id,
         inventoryType,
         openingInventory,
+        openingJetonInventory,
         status: "open",
         cageId,
       });
@@ -122,6 +125,7 @@ export default function ShiftsPage() {
         status: "closed",
         closedBy: user!.id,
         closingInventory,
+        closingJetonInventory,
         handoverNotes,
       });
     },
@@ -323,16 +327,29 @@ export default function ShiftsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t("openingInventory")}</label>
-              <Input
-                data-testid="input-opening-inventory"
-                type="number"
-                step="0.01"
-                value={openingInventory}
-                onChange={(e) => setOpeningInventory(e.target.value)}
-                className="font-mono text-lg h-12"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t("openingInventory")} (€)</label>
+                <Input
+                  data-testid="input-opening-inventory"
+                  type="number"
+                  step="0.01"
+                  value={openingInventory}
+                  onChange={(e) => setOpeningInventory(e.target.value)}
+                  className="font-mono text-lg h-12"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t("openingJetonInventory")}</label>
+                <Input
+                  data-testid="input-opening-jeton-inventory"
+                  type="number"
+                  step="0.01"
+                  value={openingJetonInventory}
+                  onChange={(e) => setOpeningJetonInventory(e.target.value)}
+                  className="font-mono text-lg h-12"
+                />
+              </div>
             </div>
           </div>
           <DialogFooter className="gap-2">
@@ -397,16 +414,29 @@ export default function ShiftsPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t("closingInventory")}</label>
-              <Input
-                data-testid="input-closing-inventory"
-                type="number"
-                step="0.01"
-                value={closingInventory}
-                onChange={(e) => setClosingInventory(e.target.value)}
-                className="font-mono text-lg h-12"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t("closingInventory")} (€)</label>
+                <Input
+                  data-testid="input-closing-inventory"
+                  type="number"
+                  step="0.01"
+                  value={closingInventory}
+                  onChange={(e) => setClosingInventory(e.target.value)}
+                  className="font-mono text-lg h-12"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t("closingJetonInventory")}</label>
+                <Input
+                  data-testid="input-closing-jeton-inventory"
+                  type="number"
+                  step="0.01"
+                  value={closingJetonInventory}
+                  onChange={(e) => setClosingJetonInventory(e.target.value)}
+                  className="font-mono text-lg h-12"
+                />
+              </div>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">{t("handoverNotes")}</label>
