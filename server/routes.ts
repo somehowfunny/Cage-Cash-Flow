@@ -92,10 +92,7 @@ async function seedData() {
   }
 }
 
-function requireAuth(req: Request, res: Response, next: Function) {
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
+function requireAuth(_req: Request, _res: Response, next: Function) {
   next();
 }
 

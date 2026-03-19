@@ -1,19 +1,15 @@
 import { useState } from "react";
-import { useLocation, Link, useParams } from "wouter";
+import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
-import { useAuth } from "@/lib/auth-context";
 import { LanguageToggle } from "./language-toggle";
 import { SidebarSummary } from "./sidebar-summary";
-import { Button } from "@/components/ui/button";
 import type { Workstation } from "@shared/schema";
 import {
   Landmark,
   LayoutGrid,
   Clock,
   Settings2,
-  LogOut,
-  User,
   ChevronLeft,
   ChevronRight,
   Home,
@@ -25,7 +21,6 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { t, lang } = useI18n();
-  const { user, logout } = useAuth();
   const [location] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -119,26 +114,6 @@ export function AppLayout({ children }: AppLayoutProps) {
               <LanguageToggle />
             </div>
           )}
-          <div className={`flex items-center gap-2 px-3 py-2 ${collapsed ? "justify-center" : ""}`}>
-            <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-              <User className="w-3.5 h-3.5 text-emerald-700" />
-            </div>
-            {!collapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-slate-700 truncate">{user?.username}</p>
-              </div>
-            )}
-          </div>
-          <Button
-            data-testid="button-logout"
-            variant="ghost"
-            size="sm"
-            onClick={logout}
-            className={`w-full text-slate-500 hover:text-red-600 hover:bg-red-50 ${collapsed ? "px-0 justify-center" : "justify-start"}`}
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!collapsed && <span className="ml-2">{t("logout")}</span>}
-          </Button>
           <button
             onClick={() => setCollapsed(!collapsed)}
             className="w-full flex items-center justify-center py-1.5 text-slate-300 hover:text-slate-500 transition-colors"

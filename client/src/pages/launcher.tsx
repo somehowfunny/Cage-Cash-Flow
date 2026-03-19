@@ -2,23 +2,16 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n-context";
-import { useAuth } from "@/lib/auth-context";
 import { LanguageToggle } from "@/components/language-toggle";
-import { Button } from "@/components/ui/button";
 import type { Workstation } from "@shared/schema";
 import {
   Landmark,
   ConciergeBell,
-  LayoutGrid,
-  Layers,
   Settings2,
-  LogOut,
-  User,
   ChevronRight,
   Wallet,
   Crown,
   Dices,
-  Cog,
   Gift,
   Monitor,
   ArrowLeft,
@@ -28,7 +21,6 @@ type ExpandedApp = "cage" | "table" | "setup" | null;
 
 export default function LauncherPage() {
   const { t, lang } = useI18n();
-  const { user, logout } = useAuth();
   const [, navigate] = useLocation();
   const [expanded, setExpanded] = useState<ExpandedApp>(null);
 
@@ -139,21 +131,6 @@ export default function LauncherPage() {
         </div>
         <div className="flex items-center gap-4">
           <LanguageToggle />
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10">
-            <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
-              <User className="w-3.5 h-3.5 text-emerald-400" />
-            </div>
-            <span className="text-sm font-medium text-white/80">{user?.username}</span>
-          </div>
-          <Button
-            data-testid="button-launcher-logout"
-            variant="ghost"
-            size="sm"
-            onClick={logout}
-            className="text-white/50 hover:text-red-400 hover:bg-red-500/10"
-          >
-            <LogOut className="w-4 h-4" />
-          </Button>
         </div>
       </header>
 

@@ -5,7 +5,6 @@ import { useI18n } from "@/lib/i18n-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { LanguageToggle } from "@/components/language-toggle";
-import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,8 +35,6 @@ import {
   Landmark,
   Dices,
   Monitor,
-  User,
-  LogOut,
   Settings2,
 } from "lucide-react";
 
@@ -47,7 +44,6 @@ interface SetupWorkstationsPageProps {
 
 export default function SetupWorkstationsPage({ filterType }: SetupWorkstationsPageProps) {
   const { t, lang } = useI18n();
-  const { user, logout } = useAuth();
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -173,15 +169,6 @@ export default function SetupWorkstationsPage({ filterType }: SetupWorkstationsP
         </div>
         <div className="flex items-center gap-4">
           <LanguageToggle />
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center">
-              <User className="w-3.5 h-3.5 text-emerald-700" />
-            </div>
-            <span className="text-sm font-medium text-slate-700">{user?.username}</span>
-          </div>
-          <Button data-testid="button-setup-logout" variant="ghost" size="sm" onClick={logout} className="text-slate-500 hover:text-red-600">
-            <LogOut className="w-4 h-4" />
-          </Button>
         </div>
       </header>
 
